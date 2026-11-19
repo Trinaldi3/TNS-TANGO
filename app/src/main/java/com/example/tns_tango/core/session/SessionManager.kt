@@ -20,10 +20,11 @@ class SessionManager(context: Context) {
         context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
     /** Simpan isLogin = true dan username setelah login berhasil. */
-    fun saveLogin(username: String) {
+    fun saveLogin(username: String, role: String = ROLE_PETANI) {
         prefs.edit()
             .putBoolean(KEY_IS_LOGIN, true)
             .putString(KEY_USERNAME, username)
+            .putString(KEY_ROLE, role)
             .apply()
     }
 
@@ -32,6 +33,10 @@ class SessionManager(context: Context) {
 
     /** Baca username yang tersimpan; string kosong jika belum ada. */
     fun getUsername(): String = prefs.getString(KEY_USERNAME, "") ?: ""
+
+    fun getRole(): String = prefs.getString(KEY_ROLE, ROLE_PETANI) ?: ROLE_PETANI
+
+    fun isOwner(): Boolean = getRole() == ROLE_OWNER
 
     /** Hapus semua data sesi (isLogin ikut terhapus) saat Keluar. */
     fun logout() {
@@ -42,5 +47,8 @@ class SessionManager(context: Context) {
         const val PREF_NAME = "sipeka_session"
         const val KEY_IS_LOGIN = "isLogin"
         const val KEY_USERNAME = "username"
+        const val KEY_ROLE = "role"
+        const val ROLE_OWNER = "OWNER"
+        const val ROLE_PETANI = "PETANI"
     }
 }

@@ -22,7 +22,7 @@ import com.google.android.material.textfield.TextInputLayout
  * File: app/src/main/java/com/example/tns_tango/feature/auth/LoginActivity.kt
  *
  * Alur kode:
- * btnLogin diklik -> attemptLogin() -> validateInput() -> isCredentialValid()
+ * btnLogin diklik -> attemptLogin() -> validateInput() -> resolveDemoRole()
  *   - benar -> onLoginSuccess(): SessionManager.saveLogin() (isLogin = true) -> MainActivity (Home)
  *   - salah -> onLoginFailed(): MaterialAlertDialog
  * btnRegisterGmail diklik -> EmailInputActivity (lihat EmailInputActivity.kt)
@@ -80,8 +80,11 @@ class LoginActivity : AppCompatActivity() {
 
         if (!validateInput(username, password)) return
 
-        if (isCredentialValid(username, password)) {
-            onLoginSuccess(username)
+        val role = resolveDemoRole(username, password)
+        if (role != null) {
+            onLoginSuccess(username, role)
+        } else if (registrationStore.isMatch(username, password)) {
+            onLoginSuccess(username, SessionManager.ROLE_PETANI)
         } else {
             onLoginFailed()
         }
@@ -101,28 +104,26 @@ class LoginActivity : AppCompatActivity() {
      * 1. username sama dengan password
      * 2. username dan password cocok dengan data registrasi di SharedPreferences
      */
-    private fun isCredentialValid(username: String, password: String): Boolean {
-        val sameAsPassword = username == password
-        val matchesRegistration = registrationStore.isMatch(username, password)
-        return sameAsPassword || matchesRegistration
+    /** Akun demo dengan role eksplisit; akun registrasi otomatis menjadi Petani. */
+    private fun resolveDemoRole(username: String, password: String): String? = when {
+        username.equals("owner", ignoreCase = true) && password == "owner" ->
+            SessionManager.ROLE_OWNER
+        username.equals("petani", ignoreCase = true) && password == "petani" ->
+            SessionManager.ROLE_PETANI
+        else -> null
     }
 
-    /**
-     * Langkah 4a: berhasil -> simpan isLogin = true lalu buka MainActivity (Home).
-     * @param username username yang dipakai login (tampil di sapaan Beranda)
-     */
-    private fun onLoginSuccess(username: String) {
-        session.saveLogin(username)
-        Toast.makeText(this, R.string.sipeka_login_berhasil, Toast.LENGTH_SHORT).show()
-
+    /** Simpan sesi dan role sebelum membuka halaman utama. */
+    private fun onLoginSuccess(username: String, role: String) {
+        session.saveLogin(username, role)
+        val roleLabel = if (role == SessionManager.ROLE_OWNER) "Owner" else "Petani"
+        Toast.makeText(this, "Login berhasil sebagai $roleLabel", Toast.LENGTH_SHORT).show()
         val intent = Intent(this, MainActivity::class.java).apply {
-            // Kosongkan tumpukan halaman supaya tombol back tidak kembali ke Login
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         startActivity(intent)
     }
 
-    /** Langkah 4b: gagal -> tampilkan MaterialAlertDialog, isLogin tidak disimpan. */
     private fun onLoginFailed() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.login_dialog_title)
