@@ -1,19 +1,19 @@
 package com.example.tns_tango.feature.panen
 
-import androidx.annotation.StringRes
-import com.example.tns_tango.R
-
 /**
  * Jenis lahan tempat buah dipanen. Koefisien memengaruhi upah kotor.
- * File: app/src/main/java/com/example/tns_tango/feature/panen/JenisLahan.kt
- *
- * Sesuai grand design (halaman 11): Datar = koefisien 1.0, Sulit = ditetapkan Owner.
- * Angka Sulit di sini adalah contoh; nanti diambil dari layar Pengaturan Tarif.
- *
- * @param labelRes teks yang tampil di chip dan ringkasan (dari strings_panen.xml)
- * @param koefisien pengali upah untuk jenis lahan ini
+ * Sesuai dengan rincian premi:
+ * - Datar (1.0x)
+ * - Miring / Bukit (1.2x)
+ * - Gambut (1.1x)
+ * - Rawa (1.3x)
  */
-enum class JenisLahan(@StringRes val labelRes: Int, val koefisien: Double) {
-    DATAR(R.string.panen_lahan_datar, 1.0),
-    SULIT(R.string.panen_lahan_sulit, 1.2)
+enum class JenisLahan(val label: String, val koefisien: Double) {
+    DATAR("Datar", 1.0),
+    MIRING("Miring", 1.2),
+    GAMBUT("Gambut", 1.1),
+    RAWA("Rawa", 1.3);
+
+    val displayName: String
+        get() = "$label (${"%.1f".format(koefisien)}x)"
 }

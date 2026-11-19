@@ -51,7 +51,7 @@
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/tilNama"
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
@@ -61,10 +61,11 @@
                         app:boxCornerRadiusTopEnd="14dp"
                         app:boxCornerRadiusTopStart="14dp">
 
-                        <com.google.android.material.textfield.TextInputEditText
+                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
                             android:id="@+id/etNama"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:dropDownHeight="160dp"
                             android:imeOptions="actionNext"
                             android:inputType="textPersonName|textCapWords"
                             android:singleLine="true" />
@@ -102,7 +103,7 @@
                         android:textStyle="bold"
                         app:fontFamily="@font/plus_jakarta_sans_bold" />
 
-                    <!-- Pilih satu: Datar atau Sulit -->
+                    <!-- Pilih satu jenis lahan dari 4 kondisi -->
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/chipGroupLahan"
                         android:layout_width="match_parent"
@@ -117,14 +118,28 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checked="true"
-                            android:text="@string/panen_lahan_datar" />
+                            android:text="Datar (1.0x)" />
 
                         <com.google.android.material.chip.Chip
-                            android:id="@+id/chipSulit"
+                            android:id="@+id/chipMiring"
                             style="@style/Widget.SIPEKA.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/panen_lahan_sulit" />
+                            android:text="Miring (1.2x)" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipGambut"
+                            style="@style/Widget.SIPEKA.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Gambut (1.1x)" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipRawa"
+                            style="@style/Widget.SIPEKA.Chip.Filter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Rawa (1.3x)" />
                     </com.google.android.material.chip.ChipGroup>
 
                     <com.google.android.material.textfield.TextInputLayout

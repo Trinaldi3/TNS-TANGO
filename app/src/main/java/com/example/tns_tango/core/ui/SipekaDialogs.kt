@@ -4,7 +4,14 @@ import android.content.Context
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import android.text.InputType
+import android.widget.Toast
 import com.example.tns_tango.R
+import com.example.tns_tango.core.config.PremiConfig
+import com.example.tns_tango.core.session.SessionManager
+import com.example.tns_tango.feature.panen.JenisLahan
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.text.NumberFormat
@@ -24,14 +31,23 @@ object SipekaDialogs {
     /**
      * Dialog Rincian Premi & Rumus Perhitungan Upah yang lengkap, transparan, dan interaktif.
      */
-    fun showRincianPremiDialog(context: Context) {
-        val prefs = context.getSharedPreferences("sipeka_owner_demo", Context.MODE_PRIVATE)
-        val tariff = prefs.getLong("tariff", 3500L)
-        val fine = prefs.getLong("fine", 5000L)
+    fun showRincianPremiDialog(context: Context, onChanged: (() -> Unit)? = null) {
+        val isOwner = SessionManager(context).isOwner()
+        val tariff = PremiConfig.tarif(context)
+        val fine = PremiConfig.denda(context)
 
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 20), dp(context, 14), dp(context, 20), dp(context, 14))
+        }
+
+        if (!isOwner) {
+            container.addView(TextView(context).apply {
+                text = "Hanya lihat. Perubahan tarif dan premi dilakukan oleh Pengelola."
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(context, R.color.sipeka_neutral_500))
+                setPadding(0, 0, 0, dp(context, 10))
+            })
         }
 
         // 1. Header Rumus Perhitungan
@@ -135,10 +151,16 @@ object SipekaDialogs {
             coefBody.addView(r, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(context, 4) })
         }
 
-        coefRow("🌿 Lahan Datar", "1.0x", "Standar")
-        coefRow("⛰️ Lahan Miring / Bukit", "1.2x", "+20% Premi")
-        coefRow("🌾 Lahan Gambut", "1.1x", "+10% Premi")
-        coefRow("🌊 Lahan Rawa", "1.3x", "+30% Premi")
+        val icons = mapOf(
+            JenisLahan.DATAR to "🌿 Lahan Datar",
+            JenisLahan.MIRING to "⛰️ Lahan Miring / Bukit",
+            JenisLahan.GAMBUT to "🌾 Lahan Gambut",
+            JenisLahan.RAWA to "🌊 Lahan Rawa"
+        )
+        JenisLahan.values().forEach { lahan ->
+            val k = PremiConfig.koefisien(context, lahan)
+            coefRow(icons[lahan] ?: lahan.label, String.format(Locale("id", "ID"), "%.2fx", k), PremiConfig.premiLabel(k))
+        }
         coefCard.addView(coefBody)
         container.addView(coefCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(context, 12) })
 
@@ -159,11 +181,12 @@ object SipekaDialogs {
             setTextColor(ContextCompat.getColor(context, R.color.sipeka_green_700))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
-        val upahKotorEx = (500 * tariff * 1.2).toLong()
+        val kMiring = PremiConfig.koefisien(context, JenisLahan.MIRING)
+        val upahKotorEx = Math.round(500 * tariff * kMiring)
         val dendaEx = 2 * fine
         val upahBersihEx = upahKotorEx - dendaEx
-        val exampleText = "Panen 500 kg di Lahan Miring (1.2x) & 2 janjang mentah:\n" +
-                "• Upah Kotor: 500 × ${formatRupiah(tariff)} × 1.2 = ${formatRupiah(upahKotorEx)}\n" +
+        val exampleText = "Panen 500 kg di Lahan Miring (${String.format(Locale("id", "ID"), "%.2f", kMiring)}x) & 2 janjang mentah:\n" +
+                "• Upah Kotor: 500 × ${formatRupiah(tariff)} × ${String.format(Locale("id", "ID"), "%.2f", kMiring)} = ${formatRupiah(upahKotorEx)}\n" +
                 "• Total Denda: 2 × ${formatRupiah(fine)} = -${formatRupiah(dendaEx)}\n" +
                 "• Upah Bersih: ${formatRupiah(upahBersihEx)}"
         simBody.addView(TextView(context).apply {
@@ -177,11 +200,129 @@ object SipekaDialogs {
 
         val scroll = android.widget.ScrollView(context).apply { addView(container) }
 
-        MaterialAlertDialogBuilder(context)
+        val builder = MaterialAlertDialogBuilder(context)
             .setTitle("Rincian Premi & Komponen Upah")
             .setView(scroll)
             .setPositiveButton("Tutup", null)
-            .show()
+        if (isOwner) {
+            builder.setNeutralButton("Ubah") { _, _ ->
+                showEditPremiDialog(context) {
+                    onChanged?.invoke()
+                    showRincianPremiDialog(context, onChanged)
+                }
+            }
+        }
+        builder.show()
+    }
+
+    /**
+     * Dialog ubah tarif, denda, dan koefisien lahan. Hanya untuk Owner.
+     * [onSaved] dipanggil setelah data tersimpan.
+     */
+    fun showEditPremiDialog(context: Context, onSaved: () -> Unit) {
+        if (!SessionManager(context).isOwner()) {
+            Toast.makeText(context, "Hanya Pengelola yang dapat mengubah rincian premi.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(context, 20), dp(context, 12), dp(context, 20), dp(context, 4))
+        }
+
+        fun section(title: String) = TextView(context).apply {
+            text = title
+            textSize = 11f
+            setTextColor(ContextCompat.getColor(context, R.color.sipeka_neutral_500))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, dp(context, 6), 0, dp(context, 8))
+        }
+
+        fun field(hintText: String, valueText: String, decimal: Boolean, prefixStr: String? = null, suffixStr: String? = null)
+                : Pair<TextInputLayout, TextInputEditText> {
+            val input = TextInputEditText(context).apply {
+                inputType = if (decimal) InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                            else InputType.TYPE_CLASS_NUMBER
+                setText(valueText)
+                textSize = 15f
+            }
+            val layout = TextInputLayout(context).apply {
+                hint = hintText
+                prefixStr?.let { prefixText = it }
+                suffixStr?.let { suffixText = it }
+                boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
+                val r = dp(context, 12).toFloat()
+                setBoxCornerRadii(r, r, r, r)
+                addView(input)
+            }
+            container.addView(layout, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(context, 10) })
+            return layout to input
+        }
+
+        container.addView(section("TARIF & DENDA"))
+        val (tarifLayout, tarifInput) = field("Tarif per kg", PremiConfig.tarif(context).toString(), false, prefixStr = "Rp ")
+        val (dendaLayout, dendaInput) = field("Denda per janjang mentah", PremiConfig.denda(context).toString(), false, prefixStr = "Rp ")
+
+        container.addView(section("KOEFISIEN KONDISI LAHAN (1,00 = standar)"))
+        val coefFields = JenisLahan.values().associateWith { lahan ->
+            field("Lahan ${lahan.label}", String.format(Locale("id", "ID"), "%.2f", PremiConfig.koefisien(context, lahan)), true, suffixStr = "x")
+        }
+
+        container.addView(TextView(context).apply {
+            text = "Perubahan berlaku untuk input panen berikutnya. Catatan panen lama tidak berubah."
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(context, R.color.sipeka_green_700))
+            setPadding(0, dp(context, 2), 0, dp(context, 6))
+        })
+
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle("Ubah Rincian Premi")
+            .setView(android.widget.ScrollView(context).apply { addView(container) })
+            .setNegativeButton("Batal", null)
+            .setNeutralButton("Reset default", null)
+            .setPositiveButton("Simpan", null)
+            .create()
+
+        // Listener dipasang manual agar dialog tidak menutup saat input belum valid.
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                var valid = true
+                tarifLayout.error = null; dendaLayout.error = null
+                coefFields.values.forEach { it.first.error = null }
+
+                val tarif = tarifInput.text?.toString()?.trim()?.toLongOrNull()
+                if (tarif == null || tarif <= 0) { tarifLayout.error = "Isi tarif lebih dari 0"; valid = false }
+                val denda = dendaInput.text?.toString()?.trim()?.toLongOrNull()
+                if (denda == null || denda < 0) { dendaLayout.error = "Isi denda 0 atau lebih"; valid = false }
+
+                val coefs = mutableMapOf<JenisLahan, Double>()
+                coefFields.forEach { (lahan, pair) ->
+                    val v = pair.second.text?.toString()?.trim()?.replace(',', '.')?.toDoubleOrNull()
+                    if (v == null || v < 0.5 || v > 3.0) {
+                        pair.first.error = "Isi angka 0,50 sampai 3,00"; valid = false
+                    } else coefs[lahan] = v
+                }
+                if (!valid) return@setOnClickListener
+
+                PremiConfig.save(context, tarif!!, denda!!, coefs)
+                Toast.makeText(context, "Rincian premi diperbarui", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+                onSaved()
+            }
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                MaterialAlertDialogBuilder(context)
+                    .setTitle("Kembalikan ke default?")
+                    .setMessage("Tarif Rp 3.500/kg, denda Rp 5.000/janjang, dan koefisien lahan standar akan dipulihkan.")
+                    .setNegativeButton("Batal", null)
+                    .setPositiveButton("Reset") { _, _ ->
+                        PremiConfig.resetDefault(context)
+                        Toast.makeText(context, "Dikembalikan ke default", Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                        onSaved()
+                    }
+                    .show()
+            }
+        }
+        dialog.show()
     }
 
     /**

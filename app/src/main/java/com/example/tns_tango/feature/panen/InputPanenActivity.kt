@@ -17,7 +17,7 @@ import com.example.tns_tango.core.ui.enableSipekaEdgeToEdge
 import com.example.tns_tango.core.ui.setupSipekaToolbar
 import com.example.tns_tango.core.util.formatRupiah
 import com.example.tns_tango.databinding.ActivityInputPanenBinding
-import com.example.tns_tango.feature.riwayat.RiwayatPanenStore
+import com.example.tns_tango.data.PanenRepositoryProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -71,6 +71,12 @@ class InputPanenActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableSipekaEdgeToEdge()
+        val currentSession = com.example.tns_tango.core.session.SessionManager(this)
+        if (currentSession.isOwner()) {
+            Toast.makeText(this, "Input panen hanya tersedia untuk akun Petani.", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         binding = ActivityInputPanenBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -78,6 +84,7 @@ class InputPanenActivity : AppCompatActivity() {
         setupBottomInsets()
 
         setupForm()
+        setupPemanenDropdown()
         setupSignature()
         setupDokumentasiFoto()
         binding.btnSimpan.setOnClickListener { simpan() }
@@ -105,8 +112,48 @@ class InputPanenActivity : AppCompatActivity() {
         binding.etNama.doAfterTextChanged { binding.tilNama.error = null }
 
         binding.chipGroupLahan.setOnCheckedStateChangeListener { _, checkedIds ->
-            lahan = if (checkedIds.firstOrNull() == R.id.chipSulit) JenisLahan.SULIT else JenisLahan.DATAR
+            lahan = when (checkedIds.firstOrNull()) {
+                R.id.chipMiring -> JenisLahan.MIRING
+                R.id.chipGambut -> JenisLahan.GAMBUT
+                R.id.chipRawa -> JenisLahan.RAWA
+                else -> JenisLahan.DATAR
+            }
             updateHasil()
+        }
+    }
+
+    private fun setupPemanenDropdown() {
+        val prefs = getSharedPreferences("sipeka_owner_demo", MODE_PRIVATE)
+        val savedWorkers = (prefs.getString("workers", "Budi Santoso\nAndi Saputra\nRahmat Hidayat") ?: "")
+            .lines().map { it.trim() }.filter { it.isNotBlank() }
+
+        val repositoryWorkers = PanenRepositoryProvider.create(this).getAll().map { it.namaPemanen.trim() }
+        val session = com.example.tns_tango.core.session.SessionManager(this)
+        val loginName = session.getUsername().trim()
+
+        val defaultList = listOf("Budi Santoso", "Andi Saputra", "Rahmat Hidayat")
+        val allWorkers = (savedWorkers + repositoryWorkers + defaultList + listOf(loginName))
+            .filter { it.isNotBlank() && !it.equals("owner", ignoreCase = true) }
+            .map { name -> if (name.equals("petani", true)) "Petani" else name.replaceFirstChar { c -> c.uppercase() } }
+            .distinct()
+
+        val adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, allWorkers)
+        (binding.etNama as? android.widget.AutoCompleteTextView)?.apply {
+            setAdapter(adapter)
+            setOnClickListener { showDropDown() }
+            setOnFocusChangeListener { _, hasFocus -> if (hasFocus) showDropDown() }
+        }
+
+        if (loginName.isNotBlank() && !loginName.equals("owner", ignoreCase = true)) {
+            val formattedLoginName = if (loginName.equals("petani", true)) "Petani" else loginName.replaceFirstChar { it.uppercase() }
+            (binding.etNama as? android.widget.AutoCompleteTextView)?.apply {
+                setText(formattedLoginName, false)
+                isEnabled = false
+                isFocusable = false
+                isClickable = false
+            }
+        } else if (allWorkers.isNotEmpty() && binding.etNama.text.isNullOrBlank()) {
+            (binding.etNama as? android.widget.AutoCompleteTextView)?.setText(allWorkers.first(), false)
         }
     }
 
@@ -157,7 +204,11 @@ class InputPanenActivity : AppCompatActivity() {
      * Dipanggil setiap berat/janjang berubah atau chip lahan diganti.
      */
     private fun updateHasil() {
-        hasil = UpahCalculator.hitung(readBerat(), lahan, readJanjang())
+        val activeTariff = com.example.tns_tango.core.config.PremiConfig.tarif(this)
+        val activeFine = com.example.tns_tango.core.config.PremiConfig.denda(this)
+        val activeCoef = com.example.tns_tango.core.config.PremiConfig.koefisien(this, lahan)
+
+        hasil = UpahCalculator.hitung(readBerat(), lahan, readJanjang(), activeTariff, activeFine, activeCoef)
 
         binding.tvUpahKotor.text = formatRupiah(hasil.upahKotor)
         binding.tvDenda.text =
@@ -166,10 +217,10 @@ class InputPanenActivity : AppCompatActivity() {
 
         binding.tvInfoTarif.text = getString(
             R.string.panen_info_tarif,
-            formatRupiah(UpahCalculator.TARIF_PER_KG),
-            getString(lahan.labelRes),
-            String.format(Locale("id", "ID"), "%.1f", lahan.koefisien),
-            formatRupiah(UpahCalculator.DENDA_PER_JANJANG)
+            formatRupiah(activeTariff),
+            lahan.label,
+            String.format(Locale("id", "ID"), "%.2f", activeCoef),
+            formatRupiah(activeFine)
         )
     }
 
@@ -183,17 +234,21 @@ class InputPanenActivity : AppCompatActivity() {
             return
         }
 
+        val activeTariff = com.example.tns_tango.core.config.PremiConfig.tarif(this)
+        val activeFine = com.example.tns_tango.core.config.PremiConfig.denda(this)
+        val activeCoef = com.example.tns_tango.core.config.PremiConfig.koefisien(this, lahan)
+
         val tanggal = SimpleDateFormat("dd MMMM yyyy, HH:mm", Locale("id", "ID"))
             .format(Date())
         val data = BuktiPanenData(
             namaPemanen = binding.etNama.text.toString().trim(),
             tanggal = tanggal,
             beratKg = String.format(Locale("id", "ID"), "%.2f", readBerat()),
-            jenisLahan = getString(lahan.labelRes),
-            koefisienLahan = String.format(Locale("id", "ID"), "%.1f", lahan.koefisien),
+            jenisLahan = lahan.label,
+            koefisienLahan = String.format(Locale("id", "ID"), "%.2f", activeCoef),
             jumlahJanjangMentah = readJanjang().coerceAtLeast(0),
-            tarifPerKg = formatRupiah(UpahCalculator.TARIF_PER_KG),
-            dendaPerJanjang = formatRupiah(UpahCalculator.DENDA_PER_JANJANG),
+            tarifPerKg = formatRupiah(activeTariff),
+            dendaPerJanjang = formatRupiah(activeFine),
             upahKotor = formatRupiah(hasil.upahKotor),
             totalDenda = formatRupiah(hasil.denda),
             upahBersih = formatRupiah(hasil.upahBersih),
@@ -202,9 +257,14 @@ class InputPanenActivity : AppCompatActivity() {
         )
 
         try {
-            RiwayatPanenStore.save(this, data)
-            Toast.makeText(this, R.string.panen_masuk_riwayat, Toast.LENGTH_LONG).show()
+            val savedItem = PanenRepositoryProvider.create(this).save(data)
+            Toast.makeText(this, "Data berhasil disimpan secara offline di perangkat", Toast.LENGTH_LONG).show()
             setResult(RESULT_OK)
+            startActivity(
+                Intent(this, com.example.tns_tango.feature.riwayat.DetailPanenActivity::class.java)
+                    .putExtra(com.example.tns_tango.feature.riwayat.DetailPanenActivity.EXTRA_RIWAYAT_ID, savedItem.id)
+                    .putExtra(com.example.tns_tango.feature.riwayat.DetailPanenActivity.EXTRA_SHOW_SAVED_NOTICE, true)
+            )
             finish()
         } catch (_: Exception) {
             Toast.makeText(this, R.string.panen_riwayat_gagal, Toast.LENGTH_LONG).show()
