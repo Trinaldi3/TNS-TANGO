@@ -9,6 +9,8 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.tns_tango.R
 import com.example.tns_tango.core.ui.applySystemBarInsets
+import com.example.tns_tango.core.session.SessionManager
+import com.example.tns_tango.data.PanenRepositoryProvider
 import com.example.tns_tango.databinding.FragmentRiwayatBinding
 
 class RiwayatFragment : Fragment() {
@@ -47,7 +49,12 @@ class RiwayatFragment : Fragment() {
     }
 
     private fun refreshRiwayat() {
-        val items = RiwayatPanenStore.getAll(requireContext())
+        val allItems = PanenRepositoryProvider.create(requireContext()).getAll()
+        val session = SessionManager(requireContext())
+        val items = if (session.isOwner()) allItems else allItems.filter {
+            it.namaPemanen.equals(session.getUsername(), ignoreCase = true) ||
+                (session.getUsername().equals("petani", true) && it.namaPemanen.equals("Petani", true))
+        }
         adapter.submitList(items)
         binding.tvEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }

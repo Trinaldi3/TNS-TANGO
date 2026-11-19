@@ -27,6 +27,7 @@ class RiwayatAdapter(
             binding.tvNama.text = item.namaPemanen
             binding.tvBerat.text = "${item.beratKg} kg • ${item.jenisLahan}"
             binding.tvUpah.text = item.upahBersih
+            binding.tvStatus.applyPaymentStatus(item.status)
             binding.root.setOnClickListener { onItemClick(item) }
         }
     }

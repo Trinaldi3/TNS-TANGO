@@ -28,7 +28,8 @@ data class BuktiPanenData(
     val totalDenda: String,
     val upahBersih: String,
     val fotoPath: String?,
-    val tandaTanganPath: String
+    val tandaTanganPath: String,
+    val status: String = "Belum Dibayar"
 )
 
 /** Membuat satu halaman PDF A4 menggunakan API bawaan Android PdfDocument. */

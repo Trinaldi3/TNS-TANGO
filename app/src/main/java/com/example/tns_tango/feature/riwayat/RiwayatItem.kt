@@ -17,7 +17,13 @@ data class RiwayatItem(
     val totalDenda: String,
     val upahBersih: String,
     val fotoPath: String?,
-    val tandaTanganPath: String
+    val tandaTanganPath: String,
+    val status: String = STATUS_BELUM_DIBAYAR,
+    val buktiPembayaranPath: String? = null,
+    /** Waktu terakhir status pembayaran diubah (teks), null jika belum pernah diubah. */
+    val tanggalStatus: String? = null,
+    /** Catatan singkat dari Owner (mis. alasan ditolak / nomor referensi transfer). */
+    val catatanPembayaran: String? = null
 ) {
     fun toBuktiPanenData() = BuktiPanenData(
         namaPemanen = namaPemanen,
@@ -32,6 +38,22 @@ data class RiwayatItem(
         totalDenda = totalDenda,
         upahBersih = upahBersih,
         fotoPath = fotoPath,
-        tandaTanganPath = tandaTanganPath
+        tandaTanganPath = tandaTanganPath,
+        status = status
     )
+
+    companion object {
+        const val STATUS_BELUM_DIBAYAR = "Belum Dibayar"
+        const val STATUS_PENDING = "Pending"
+        const val STATUS_SUDAH_DIBAYAR = "Sudah Dibayar"
+        const val STATUS_DITOLAK = "Ditolak"
+
+        /** Urutan pilihan status yang dapat dipilih Owner. */
+        val ALL_STATUS = listOf(
+            STATUS_BELUM_DIBAYAR,
+            STATUS_PENDING,
+            STATUS_SUDAH_DIBAYAR,
+            STATUS_DITOLAK
+        )
+    }
 }
