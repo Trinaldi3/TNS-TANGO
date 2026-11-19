@@ -12,6 +12,7 @@ import com.example.tns_tango.core.ui.applySystemBarInsets
 import com.example.tns_tango.core.ui.enableSipekaEdgeToEdge
 import com.example.tns_tango.feature.auth.LoginActivity
 import com.example.tns_tango.feature.main.MainActivity
+import com.example.tns_tango.feature.onboarding.OnboardingActivity
 
 /**
  * Splash screen SIPEKA (halaman pertama saat aplikasi dibuka).
@@ -40,7 +41,12 @@ class SplashActivity : AppCompatActivity() {
 
     /** Cek isLogin di SharedPreferences, buka MainActivity atau LoginActivity, lalu tutup Splash. */
     private fun openNextScreen() {
-        val target = if (session.isLoggedIn()) MainActivity::class.java else LoginActivity::class.java
+        val firstLaunch = !getSharedPreferences("sipeka_onboarding", MODE_PRIVATE).getBoolean("completed", false)
+        val target = when {
+            firstLaunch -> OnboardingActivity::class.java
+            session.isLoggedIn() -> MainActivity::class.java
+            else -> LoginActivity::class.java
+        }
         startActivity(Intent(this, target))
         finish()
     }

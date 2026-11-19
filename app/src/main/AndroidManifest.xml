@@ -27,6 +27,9 @@
         </activity>
 
         <!-- Login (tujuan Splash jika isLogin = false). Toolbar + tombol back menutup halaman -->
+        <activity android:name=".feature.onboarding.OnboardingActivity" android:exported="false" />
+        <activity android:name=".feature.owner.OwnerToolsActivity" android:exported="false" />
+
         <activity
             android:name=".feature.auth.LoginActivity"
             android:exported="false" />
