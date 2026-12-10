@@ -5,17 +5,27 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.tns_tango.R
-import com.example.tns_tango.core.ui.applySystemBarInsets
 import com.example.tns_tango.core.session.SessionManager
+import com.example.tns_tango.core.ui.applySystemBarInsets
 import com.example.tns_tango.data.PanenRepositoryProvider
+import com.example.tns_tango.data.remote.SipekaSupabaseClient
 import com.example.tns_tango.databinding.FragmentRiwayatBinding
+import java.util.concurrent.Executors
 
+/**
+ * Riwayat Panen dibaca dari Supabase.
+ * - Petani: hanya panen miliknya (Read CRUD 1; Edit/Hapus di halaman detail).
+ * - Owner: semua panen + status pembayaran (CRUD 2 dikelola di halaman detail).
+ * Jika Supabase tidak tersedia, daftar lokal ditampilkan sebagai cadangan.
+ */
 class RiwayatFragment : Fragment() {
     private var _binding: FragmentRiwayatBinding? = null
     private val binding get() = _binding!!
+    private val executor = Executors.newSingleThreadExecutor()
     private val adapter by lazy {
         RiwayatAdapter { item ->
             startActivity(
@@ -25,11 +35,7 @@ class RiwayatFragment : Fragment() {
         }
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentRiwayatBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -49,12 +55,36 @@ class RiwayatFragment : Fragment() {
     }
 
     private fun refreshRiwayat() {
-        val allItems = PanenRepositoryProvider.create(requireContext()).getAll()
-        val session = SessionManager(requireContext())
-        val items = if (session.isOwner()) allItems else allItems.filter {
-            it.namaPemanen.equals(session.getUsername(), ignoreCase = true) ||
-                (session.getUsername().equals("petani", true) && it.namaPemanen.equals("Petani", true))
+        val appContext = requireContext().applicationContext
+        val session = SessionManager(appContext)
+        val token = session.getAccessToken()
+        if (token.isBlank()) { showLocal(session); return }
+        executor.execute {
+            val result = runCatching {
+                val panen = SipekaSupabaseClient.listPanen(token)
+                val payments = SipekaSupabaseClient.listPayments(token)
+                CloudRiwayat.build(appContext, panen, payments)
+            }
+            activity?.runOnUiThread {
+                if (_binding == null) return@runOnUiThread
+                result.onSuccess { show(it) }.onFailure {
+                    Toast.makeText(requireContext(), "Gagal memuat Supabase: ${it.message}", Toast.LENGTH_LONG).show()
+                    showLocal(session)
+                }
+            }
         }
+    }
+
+    private fun showLocal(session: SessionManager) {
+        val all = PanenRepositoryProvider.create(requireContext()).getAll()
+        show(
+            if (session.isOwner()) all else all.filter {
+                it.namaPemanen.equals(session.getUsername(), ignoreCase = true)
+            }
+        )
+    }
+
+    private fun show(items: List<RiwayatItem>) {
         adapter.submitList(items)
         binding.tvEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -63,5 +93,10 @@ class RiwayatFragment : Fragment() {
         binding.rvRiwayat.adapter = null
         _binding = null
         super.onDestroyView()
+    }
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
     }
 }

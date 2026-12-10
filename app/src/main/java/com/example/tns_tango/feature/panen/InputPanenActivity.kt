@@ -18,6 +18,8 @@ import com.example.tns_tango.core.ui.setupSipekaToolbar
 import com.example.tns_tango.core.util.formatRupiah
 import com.example.tns_tango.databinding.ActivityInputPanenBinding
 import com.example.tns_tango.data.PanenRepositoryProvider
+import com.example.tns_tango.core.session.SessionManager
+import com.example.tns_tango.data.remote.SipekaSupabaseClient
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -258,7 +260,26 @@ class InputPanenActivity : AppCompatActivity() {
 
         try {
             val savedItem = PanenRepositoryProvider.create(this).save(data)
-            Toast.makeText(this, "Data berhasil disimpan secara offline di perangkat", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Data tersimpan di perangkat. Mengirim salinan ke Supabase…", Toast.LENGTH_LONG).show()
+            val activeSession = SessionManager(this)
+            val accessToken = activeSession.getAccessToken()
+            val userId = activeSession.getUserId()
+            if (accessToken.isNotBlank() && userId.isNotBlank()) {
+                Thread {
+                    val cloudResult = runCatching {
+                        SipekaSupabaseClient.createPanen(userId, accessToken, data, activeTariff, activeFine, activeCoef, savedItem.id)
+                    }
+                    runOnUiThread {
+                        cloudResult.onSuccess {
+                            Toast.makeText(this, "Data panen berhasil dikirim ke Supabase", Toast.LENGTH_LONG).show()
+                        }.onFailure {
+                            Toast.makeText(this, "Data lokal tersimpan, tetapi Supabase gagal: ${it.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            } else {
+                Toast.makeText(this, "Sesi Supabase tidak tersedia. Data hanya tersimpan lokal.", Toast.LENGTH_LONG).show()
+            }
             setResult(RESULT_OK)
             startActivity(
                 Intent(this, com.example.tns_tango.feature.riwayat.DetailPanenActivity::class.java)
