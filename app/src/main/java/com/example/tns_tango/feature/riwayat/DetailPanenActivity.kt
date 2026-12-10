@@ -5,11 +5,12 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.Spinner
+import android.widget.TextView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -18,7 +19,12 @@ import com.example.tns_tango.core.session.SessionManager
 import com.example.tns_tango.core.ui.enableSipekaEdgeToEdge
 import com.example.tns_tango.core.ui.setupSipekaToolbar
 import com.example.tns_tango.databinding.ActivityDetailPanenBinding
+import com.example.tns_tango.core.config.PremiConfig
+import com.example.tns_tango.data.remote.SipekaSupabaseClient
 import com.example.tns_tango.feature.panen.BuktiPanenPdf
+import com.example.tns_tango.feature.panen.JenisLahan
+import com.example.tns_tango.feature.panen.UpahCalculator
+import java.util.concurrent.Executors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
 import java.io.FileOutputStream
@@ -26,14 +32,15 @@ import java.io.IOException
 
 /**
  * Detail satu catatan panen.
- * Owner dapat langsung di sini: mengirim bukti pembayaran, mengubah status
- * (Belum Dibayar / Pending / Sudah Dibayar / Ditolak), dan menghapus bukti.
- * Petani hanya dapat melihat status dan bukti.
+ * PETANI (CRUD 1): edit / hapus data panen miliknya selama belum dibayar.
+ * OWNER  (CRUD 2): buat / edit / hapus pembayaran dari panen ini (tabel pembayaran Supabase).
  */
 class DetailPanenActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDetailPanenBinding
     private var selectedItem: RiwayatItem? = null
     private var isOwner = false
+    private val executor = Executors.newSingleThreadExecutor()
+    private lateinit var session: SessionManager
 
     private val pdfLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf")
@@ -60,10 +67,11 @@ class DetailPanenActivity : AppCompatActivity() {
         binding = ActivityDetailPanenBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setupSipekaToolbar(getString(R.string.riwayat_detail_title))
-        isOwner = SessionManager(this).isOwner()
+        session = SessionManager(this)
+        isOwner = session.isOwner()
 
         val id = intent.getStringExtra(EXTRA_RIWAYAT_ID)
-        val item = id?.let { RiwayatPanenStore.getById(this, it) }
+        val item = id?.let { CloudRiwayat.item(it) ?: RiwayatPanenStore.getById(this, it) }
         if (item == null) {
             Toast.makeText(this, R.string.riwayat_detail_missing, Toast.LENGTH_SHORT).show()
             finish()
@@ -79,14 +87,47 @@ class DetailPanenActivity : AppCompatActivity() {
             pdfLauncher.launch("Bukti_Panen_${current.id}.pdf")
         }
         binding.btnKirimBukti.setOnClickListener { proofPicker.launch("image/*") }
-        binding.btnUbahStatus.setOnClickListener { showStatusDialog() }
-        binding.btnHapusBukti.setOnClickListener { confirmRemoveProof() }
+        binding.btnUbahStatus.setOnClickListener { showPaymentDialog() }
+        binding.btnHapusBukti.setOnClickListener { confirmDeletePayment() }
+        binding.btnEditPanen.setOnClickListener { showEditPanenDialog() }
+        binding.btnHapusPanen.setOnClickListener { confirmDeletePanen() }
+    }
+
+    override fun onDestroy() {
+        executor.shutdown()
+        super.onDestroy()
+    }
+
+    private fun isCloud(): Boolean = selectedItem?.id?.let { CloudRiwayat.entry(it) } != null
+
+    /** Jalankan aksi Supabase di background, lalu muat ulang data dari cloud. */
+    private fun cloudAction(message: String, finishAfter: Boolean = false, action: () -> Unit) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        executor.execute {
+            val result = runCatching(action)
+            val refreshed = if (result.isSuccess && !finishAfter) runCatching { refreshCache() } else null
+            runOnUiThread {
+                result.onSuccess {
+                    Toast.makeText(this, "Berhasil disimpan di Supabase", Toast.LENGTH_SHORT).show()
+                    if (finishAfter) finish() else { refreshed?.exceptionOrNull(); reload() }
+                }.onFailure { Toast.makeText(this, "Gagal: ${it.message}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    private fun refreshCache() {
+        val token = session.getAccessToken()
+        CloudRiwayat.build(
+            applicationContext,
+            SipekaSupabaseClient.listPanen(token),
+            SipekaSupabaseClient.listPayments(token)
+        )
     }
 
     /** Muat ulang item dari penyimpanan lalu tampilkan lagi. */
     private fun reload() {
         val id = selectedItem?.id ?: return
-        RiwayatPanenStore.getById(this, id)?.let {
+        (CloudRiwayat.item(id) ?: RiwayatPanenStore.getById(this, id))?.let {
             selectedItem = it
             showDetail(it)
         }
@@ -154,11 +195,27 @@ class DetailPanenActivity : AppCompatActivity() {
                 else "Belum ada bukti pembayaran."
         }
 
-        // Hanya Owner yang melihat tombol ubah; Petani hanya membaca.
-        binding.layoutOwnerActions.visibility = if (isOwner) View.VISIBLE else View.GONE
-        binding.tvPayReadOnly.visibility = if (isOwner) View.GONE else View.VISIBLE
-        binding.btnHapusBukti.visibility = if (isOwner && proofFile != null) View.VISIBLE else View.GONE
-        binding.btnKirimBukti.text = if (proofFile != null) "Ganti bukti pembayaran" else "Kirim bukti pembayaran"
+        val entry = CloudRiwayat.entry(item.id)
+        val hasPayment = entry?.payment != null
+        // Owner: CRUD pembayaran. Petani: hanya membaca status.
+        val ownerCloud = isOwner && entry != null
+        binding.layoutOwnerActions.visibility = if (ownerCloud) View.VISIBLE else View.GONE
+        binding.tvPayReadOnly.visibility = if (ownerCloud) View.GONE else View.VISIBLE
+        binding.btnUbahStatus.text = if (hasPayment) "Edit pembayaran" else "Buat pembayaran"
+        binding.btnHapusBukti.text = "Hapus pembayaran"
+        binding.btnHapusBukti.visibility = if (ownerCloud && hasPayment) View.VISIBLE else View.GONE
+        binding.btnKirimBukti.visibility = if (ownerCloud && hasPayment) View.VISIBLE else View.GONE
+        binding.btnKirimBukti.text = if (proofFile != null) "Ganti bukti pembayaran" else "Lampirkan bukti pembayaran"
+
+        // Petani: edit/hapus panen sendiri selama belum dibayar (CRUD 1).
+        val editable = !isOwner && entry != null &&
+            (item.status == RiwayatItem.STATUS_BELUM_DIBAYAR || item.status == RiwayatItem.STATUS_DITOLAK)
+        binding.layoutPetaniActions.visibility = if (!isOwner && entry != null) View.VISIBLE else View.GONE
+        binding.btnEditPanen.isEnabled = editable
+        binding.btnHapusPanen.isEnabled = editable
+        binding.tvPetaniHint.text =
+            if (editable) "Anda dapat mengubah atau menghapus data panen ini."
+            else "Data panen yang sedang diproses / sudah dibayar tidak dapat diubah."
     }
 
     private fun previewProof(file: File) {
@@ -175,134 +232,157 @@ class DetailPanenActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Setelah owner memilih gambar: pilih status akhir + catatan, baru disimpan. */
+    /** Owner melampirkan foto bukti (disimpan lokal di perangkat Owner, per id panen). */
     private fun confirmSendProof(uri: Uri) {
         val item = selectedItem ?: return
+        if (!isOwner || !isCloud()) return
+        try {
+            val target = File(filesDir, "bukti_pembayaran/${item.id}.jpg")
+            target.parentFile?.mkdirs()
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(target).use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("File bukti tidak dapat dibaca")
+            Toast.makeText(this, "Bukti pembayaran tersimpan.", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Gagal menyimpan bukti: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+        refreshCacheThenReload()
+    }
+
+    private fun refreshCacheThenReload() {
+        executor.execute {
+            runCatching { refreshCache() }
+            runOnUiThread { reload() }
+        }
+    }
+
+    // ---------------------------------------------------------------- CRUD 2 (OWNER)
+
+    /** Buat pembayaran baru, atau edit pembayaran yang sudah ada. */
+    private fun showPaymentDialog() {
+        val entry = selectedItem?.id?.let { CloudRiwayat.entry(it) } ?: return
         if (!isOwner) return
-        val options = listOf(RiwayatItem.STATUS_SUDAH_DIBAYAR, RiwayatItem.STATUS_PENDING)
-        val form = StatusForm(options, 0, "Catatan (opsional), mis. no. referensi transfer", "")
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Kirim bukti pembayaran")
-            .setView(form.root)
-            .setNegativeButton("Batal", null)
-            .setPositiveButton("Simpan") { _, _ ->
-                val status = form.selectedStatus()
-                try {
-                    val saved = copyProof(uri, item)
-                    val ok = RiwayatPanenStore.updatePayment(
-                        this, item.id, saved.absolutePath, status, form.note()
-                    )
-                    if (!ok) throw IllegalStateException("Transaksi tidak ditemukan")
-                    Toast.makeText(this, "Bukti tersimpan. Status: $status", Toast.LENGTH_LONG).show()
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Gagal menyimpan bukti: ${e.message}", Toast.LENGTH_LONG).show()
+        val old = entry.payment
+        val statuses = listOf(RiwayatItem.STATUS_PENDING, RiwayatItem.STATUS_SUDAH_DIBAYAR, RiwayatItem.STATUS_DITOLAK)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        val amount = EditText(this).apply {
+            hint = "Jumlah dibayar (angka Rupiah)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(old?.jumlah?.toBigDecimalOrNull()?.toLong()?.toString()
+                ?: entry.panen.upahBersih.toBigDecimalOrNull()?.toLong()?.toString().orEmpty())
+        }
+        val status = Spinner(this).apply {
+            adapter = ArrayAdapter(this@DetailPanenActivity, android.R.layout.simple_spinner_dropdown_item, statuses)
+            setSelection(statuses.indexOf(old?.status ?: RiwayatItem.STATUS_PENDING).coerceAtLeast(0))
+        }
+        val method = EditText(this).apply { hint = "Metode (Transfer/Tunai)"; setText(old?.metode ?: "Tunai") }
+        val note = EditText(this).apply { hint = "Catatan pembayaran"; setText(old?.catatan.orEmpty()) }
+        box.addView(amount)
+        box.addView(TextView(this).apply { text = "Status"; setPadding(0, dp(10), 0, 0) })
+        box.addView(status); box.addView(method); box.addView(note)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (old == null) "Buat pembayaran" else "Edit pembayaran")
+            .setView(box).setNegativeButton("Batal", null).setPositiveButton("Simpan", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val value = amount.text.toString().replace(",", "").replace(".", "")
+                if (value.toBigDecimalOrNull() == null || value.toBigDecimal() <= java.math.BigDecimal.ZERO) {
+                    amount.error = "Jumlah harus lebih dari 0"; return@setOnClickListener
                 }
-                reload()
-            }
-            .show()
-    }
-
-    private fun copyProof(uri: Uri, item: RiwayatItem): File {
-        val target = File(filesDir, "bukti_pembayaran/${item.id}_${System.currentTimeMillis()}.jpg")
-        target.parentFile?.mkdirs()
-        contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(target).use { output -> input.copyTo(output) }
-        } ?: throw IllegalStateException("File bukti tidak dapat dibaca")
-        // Bukti lama dihapus setelah bukti baru berhasil disalin.
-        item.buktiPembayaranPath?.let { old -> runCatching { File(old).delete() } }
-        return target
-    }
-
-    private fun showStatusDialog() {
-        val item = selectedItem ?: return
-        if (!isOwner) return
-        val options = RiwayatItem.ALL_STATUS
-        val form = StatusForm(
-            options,
-            options.indexOf(item.status).coerceAtLeast(0),
-            "Catatan (opsional), mis. alasan ditolak",
-            item.catatanPembayaran.orEmpty()
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Ubah status pembayaran")
-            .setView(form.root)
-            .setNegativeButton("Batal", null)
-            .setPositiveButton("Simpan") { _, _ ->
-                val newStatus = form.selectedStatus()
-                val ok = RiwayatPanenStore.updateStatus(this, item.id, newStatus, form.note())
-                if (ok) {
-                    Toast.makeText(this, "Status diubah menjadi $newStatus", Toast.LENGTH_SHORT).show()
-                    if (newStatus == RiwayatItem.STATUS_SUDAH_DIBAYAR && item.buktiPembayaranPath.isNullOrBlank()) {
-                        Toast.makeText(this, "Tip: lampirkan bukti pembayaran lewat tombol Kirim bukti.", Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    Toast.makeText(this, "Gagal mengubah status", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+                val token = session.getAccessToken()
+                val st = status.selectedItem.toString()
+                cloudAction("Menyimpan pembayaran…") {
+                    if (old == null) SipekaSupabaseClient.createPayment(token, entry.panen, value, st, method.text.toString().trim(), note.text.toString().trim())
+                    else SipekaSupabaseClient.updatePayment(token, old.id, value, st, method.text.toString().trim(), note.text.toString().trim())
                 }
-                reload()
             }
-            .show()
+        }
+        dialog.show()
     }
 
-    private fun confirmRemoveProof() {
-        val item = selectedItem ?: return
+    private fun confirmDeletePayment() {
+        val entry = selectedItem?.id?.let { CloudRiwayat.entry(it) } ?: return
+        val pay = entry.payment ?: return
         if (!isOwner) return
         MaterialAlertDialogBuilder(this)
-            .setTitle("Hapus bukti pembayaran?")
-            .setMessage("Bukti akan dihapus dan status kembali menjadi Belum Dibayar.")
+            .setTitle("Hapus pembayaran?")
+            .setMessage("Transaksi pembayaran dihapus dan status panen kembali menjadi Belum Dibayar.")
             .setNegativeButton("Batal", null)
             .setPositiveButton("Hapus") { _, _ ->
-                RiwayatPanenStore.removePaymentProof(this, item.id)
-                reload()
+                runCatching { File(filesDir, "bukti_pembayaran/${entry.panen.id}.jpg").delete() }
+                cloudAction("Menghapus pembayaran…") { SipekaSupabaseClient.deletePayment(session.getAccessToken(), pay.id) }
+            }.show()
+    }
+
+    // ---------------------------------------------------------------- CRUD 1 (PETANI)
+
+    private fun showEditPanenDialog() {
+        val entry = selectedItem?.id?.let { CloudRiwayat.entry(it) } ?: return
+        if (isOwner) return
+        val row = entry.panen
+        val lands = JenisLahan.values().toList()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(8), dp(22), 0) }
+        val weight = EditText(this).apply {
+            hint = "Berat panen (kg)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(row.beratKg.toBigDecimalOrNull()?.stripTrailingZeros()?.toPlainString() ?: row.beratKg)
+        }
+        val bunches = EditText(this).apply {
+            hint = "Janjang mentah"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(row.janjangMentah.toString())
+        }
+        val land = Spinner(this).apply {
+            adapter = ArrayAdapter(this@DetailPanenActivity, android.R.layout.simple_spinner_dropdown_item, lands.map { it.label })
+            setSelection(lands.indexOfFirst { it.label == row.jenisLahan }.coerceAtLeast(0))
+        }
+        box.addView(weight)
+        box.addView(TextView(this).apply { text = "Jenis lahan"; setPadding(0, dp(10), 0, 0) })
+        box.addView(land); box.addView(bunches)
+
+        val dialog = MaterialAlertDialogBuilder(this).setTitle("Edit data panen")
+            .setView(box).setNegativeButton("Batal", null).setPositiveButton("Simpan", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val kg = weight.text.toString().replace(',', '.')
+                if (kg.toBigDecimalOrNull() == null || kg.toBigDecimal() <= java.math.BigDecimal.ZERO) {
+                    weight.error = "Masukkan berat lebih dari 0"; return@setOnClickListener
+                }
+                val janjang = bunches.text.toString().toIntOrNull() ?: 0
+                val lahan = lands[land.selectedItemPosition]
+                val coef = PremiConfig.koefisien(this, lahan)
+                val tarif = row.tarifPerKg.toBigDecimalOrNull()?.toLong() ?: UpahCalculator.TARIF_PER_KG
+                val denda = row.dendaPerJanjang.toBigDecimalOrNull()?.toLong() ?: UpahCalculator.DENDA_PER_JANJANG
+                val hasil = UpahCalculator.hitung(kg.toDouble(), lahan, janjang, tarif, denda, coef)
+                dialog.dismiss()
+                cloudAction("Menyimpan perubahan panen…") {
+                    SipekaSupabaseClient.updatePanen(
+                        session.getAccessToken(), row.id, kg, lahan.label, coef, janjang,
+                        hasil.upahKotor, hasil.denda, hasil.upahBersih
+                    )
+                }
             }
-            .show()
+        }
+        dialog.show()
+    }
+
+    private fun confirmDeletePanen() {
+        val entry = selectedItem?.id?.let { CloudRiwayat.entry(it) } ?: return
+        if (isOwner) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus data panen?")
+            .setMessage("Catatan panen ini akan dihapus dari Supabase.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Hapus") { _, _ ->
+                cloudAction("Menghapus data panen…", finishAfter = true) {
+                    SipekaSupabaseClient.deletePanen(session.getAccessToken(), entry.panen.id)
+                }
+            }.show()
     }
 
     // ------------------------------------------------------------------ util
-
-    /** Isi dialog: pilihan status (radio) + kolom catatan, dalam satu view. */
-    private inner class StatusForm(
-        private val options: List<String>,
-        selectedIndex: Int,
-        noteHint: String,
-        initialNote: String
-    ) {
-        private val group = RadioGroup(this@DetailPanenActivity).apply { orientation = RadioGroup.VERTICAL }
-        private val noteInput = EditText(this@DetailPanenActivity).apply {
-            hint = noteHint
-            textSize = 14f
-            maxLines = 3
-            setText(initialNote)
-        }
-        val root = LinearLayout(this@DetailPanenActivity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), dp(4))
-        }
-
-        init {
-            options.forEachIndexed { index, label ->
-                group.addView(
-                    RadioButton(this@DetailPanenActivity).apply {
-                        id = View.generateViewId()
-                        text = label
-                        textSize = 15f
-                        isChecked = index == selectedIndex
-                        setPadding(dp(6), dp(8), 0, dp(8))
-                    },
-                    RadioGroup.LayoutParams(-1, -2)
-                )
-            }
-            root.addView(group, LinearLayout.LayoutParams(-1, -2))
-            root.addView(noteInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        }
-
-        fun selectedStatus(): String {
-            val checkedId = group.checkedRadioButtonId
-            val index = (0 until group.childCount).indexOfFirst { group.getChildAt(it).id == checkedId }
-            return options[index.coerceAtLeast(0)]
-        }
-
-        fun note(): String = noteInput.text?.toString().orEmpty().trim()
-    }
 
     /** Decode gambar dengan ukuran terbatas supaya hemat memori. */
     private fun decodeSampled(path: String, maxSide: Int): Bitmap? {
