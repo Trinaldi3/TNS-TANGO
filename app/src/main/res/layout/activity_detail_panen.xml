@@ -300,6 +300,14 @@
             <ImageView android:id="@+id/ivTandaTangan" android:layout_width="220dp" android:layout_height="100dp" android:layout_marginTop="10dp" android:background="@drawable/bg_signature_pad" android:padding="6dp" android:scaleType="fitCenter" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnTampilQr"
+                style="@style/Widget.SIPEKA.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/qr_tampilkan" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnUnduhPdf"
                 style="@style/Widget.SIPEKA.Button"
                 android:layout_width="match_parent"

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qr_tampilkan">Tampilkan QR Panen</string>
+    <string name="qr_judul">QR Bukti Panen</string>
+    <string name="qr_pesan">Tunjukkan ke Owner untuk dipindai.</string>
+    <string name="qr_tutup">Tutup</string>
+    <string name="qr_scan">Scan QR Panen</string>
+    <string name="qr_arahkan">Arahkan kamera ke QR bukti panen</string>
+    <string name="qr_bukan_sipeka">QR ini bukan bukti panen SIPEKA</string>
+    <string name="qr_izin_ditolak">Izin kamera diperlukan untuk memindai QR</string>
+    <string name="qr_kamera_gagal">Kamera tidak dapat dibuka</string>
+    <string name="qr_tidak_ditemukan">Data panen tidak ditemukan atau bukan milik akun ini</string>
+    <string name="qr_unduh">Unduh</string>
+    <string name="qr_tersimpan">QR tersimpan di Galeri (Pictures/SIPEKA)</string>
+    <string name="qr_gagal_simpan">QR gagal disimpan</string>
+    <string name="qr_dari_galeri">Pilih QR dari Galeri</string>
+    <string name="qr_tidak_ada">Tidak ada QR pada gambar itu</string>
+    <string name="qr_gambar_gagal">Gambar tidak dapat dibaca</string>
+</resources>

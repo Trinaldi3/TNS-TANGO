@@ -24,6 +24,7 @@ import com.example.tns_tango.data.remote.SipekaSupabaseClient
 import com.example.tns_tango.feature.panen.BuktiPanenPdf
 import com.example.tns_tango.feature.panen.JenisLahan
 import com.example.tns_tango.feature.panen.UpahCalculator
+import com.example.tns_tango.feature.qr.QrPanen
 import java.util.concurrent.Executors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.File
@@ -86,6 +87,9 @@ class DetailPanenActivity : AppCompatActivity() {
             val current = selectedItem ?: return@setOnClickListener
             pdfLauncher.launch("Bukti_Panen_${current.id}.pdf")
         }
+        // QR hanya untuk Petani; Owner yang memindai.
+        binding.btnTampilQr.visibility = if (isOwner) View.GONE else View.VISIBLE
+        binding.btnTampilQr.setOnClickListener { showQrDialog() }
         binding.btnKirimBukti.setOnClickListener { proofPicker.launch("image/*") }
         binding.btnUbahStatus.setOnClickListener { showPaymentDialog() }
         binding.btnHapusBukti.setOnClickListener { confirmDeletePayment() }
@@ -96,6 +100,25 @@ class DetailPanenActivity : AppCompatActivity() {
     override fun onDestroy() {
         executor.shutdown()
         super.onDestroy()
+    }
+
+    private fun showQrDialog() {
+        val id = selectedItem?.id ?: return
+        val gambar = ImageView(this).apply {
+            setImageBitmap(QrPanen.buatBitmap(QrPanen.isi(id)))
+            adjustViewBounds = true
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.qr_judul)
+            .setMessage(R.string.qr_pesan)
+            .setView(gambar)
+            .setPositiveButton(R.string.qr_tutup, null)
+            .setNeutralButton(R.string.qr_unduh) { _, _ ->
+                val pesan = if (QrPanen.simpanKeGaleri(this, id)) R.string.qr_tersimpan
+                else R.string.qr_gagal_simpan
+                Toast.makeText(this, pesan, Toast.LENGTH_LONG).show()
+            }
+            .show()
     }
 
     private fun isCloud(): Boolean = selectedItem?.id?.let { CloudRiwayat.entry(it) } != null

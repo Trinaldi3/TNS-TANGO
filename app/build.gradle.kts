@@ -47,6 +47,9 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.core.ktx)
+    // QR Code: ZXing untuk membuat, ML Kit untuk memindai.
+    implementation(libs.zxing.core)
+    implementation(libs.mlkit.barcode)
     implementation(libs.material)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
