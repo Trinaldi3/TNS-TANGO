@@ -59,6 +59,12 @@
             android:name=".feature.riwayat.DetailPanenActivity"
             android:exported="false" />
 
+        <!-- Pemindai QR bukti panen. Dibuka dari tab Riwayat. -->
+        <activity
+            android:name=".feature.qr.ScanQrActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
         <!-- Kamera dokumentasi panen. Dibuka dari form Input Panen. -->
         <activity
             android:name=".feature.panen.CameraPanenActivity"
