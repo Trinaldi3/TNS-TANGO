@@ -2,6 +2,7 @@ package com.example.tns_tango.core.session
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.tns_tango.data.remote.SipekaSupabaseClient
 
 /**
  * Sesi lokal SIPEKA. Token disimpan di SharedPreferences privat aplikasi.
@@ -12,6 +13,13 @@ import android.content.SharedPreferences
  */
 class SessionManager(context: Context) {
     private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+
+    init { SipekaSupabaseClient.session = this }
+
+    fun getRefreshToken() = prefs.getString(KEY_REFRESH_TOKEN, "") ?: ""
+    fun saveTokens(accessToken: String, refreshToken: String) {
+        prefs.edit().putString(KEY_ACCESS_TOKEN, accessToken).putString(KEY_REFRESH_TOKEN, refreshToken).apply()
+    }
 
     fun saveLogin(username: String, role: String = ROLE_PETANI, accessToken: String = "", userId: String = "", refreshToken: String = "") {
         prefs.edit().putBoolean(KEY_IS_LOGIN, true).putString(KEY_USERNAME, username).putString(KEY_ROLE, role)

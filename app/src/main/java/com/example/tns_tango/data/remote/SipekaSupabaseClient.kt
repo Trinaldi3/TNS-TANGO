@@ -1,5 +1,6 @@
 package com.example.tns_tango.data.remote
 
+import com.example.tns_tango.core.session.SessionManager
 import com.example.tns_tango.feature.panen.BuktiPanenData
 import org.json.JSONArray
 import org.json.JSONObject
@@ -40,7 +41,10 @@ object SipekaSupabaseClient {
         val status: String, val catatanOwner: String, val createdAt: String
     )
 
-    private fun request(path: String, method: String, token: String? = null, body: JSONObject? = null, prefer: String? = null): String {
+    /** Diisi otomatis oleh SessionManager, dipakai untuk memperbarui token yang kedaluwarsa. */
+    @Volatile var session: SessionManager? = null
+
+    private fun request(path: String, method: String, token: String? = null, body: JSONObject? = null, prefer: String? = null, bolehUlang: Boolean = true): String {
         SupabaseConfig.validate()
         val connection = (URL(path).openConnection() as HttpURLConnection).apply {
             requestMethod = method
@@ -62,10 +66,36 @@ object SipekaSupabaseClient {
             val response = stream?.use { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
             if (code !in 200..299) {
                 val message = runCatching { JSONObject(response).optString("message") }.getOrDefault(response)
+                // Access token Supabase punya masa berlaku: perbarui, lalu ulangi permintaan satu kali.
+                if (bolehUlang && code == 401 && token != null && message.contains("JWT expired", ignoreCase = true)) {
+                    refreshAccessToken(token)?.let { baru ->
+                        return request(path, method, baru, body, prefer, bolehUlang = false)
+                    }
+                    throw IllegalStateException("Sesi berakhir. Silakan keluar lalu login kembali.")
+                }
                 throw IllegalStateException("Supabase HTTP $code: ${message.ifBlank { response }}")
             }
             return response
         } finally { connection.disconnect() }
+    }
+
+    /** Tukar refresh token dengan access token baru; null jika gagal. */
+    @Synchronized
+    private fun refreshAccessToken(tokenLama: String): String? {
+        val s = session ?: return null
+        if (!s.isLoggedIn()) return null
+        // Sudah diperbarui oleh permintaan lain
+        val tersimpan = s.getAccessToken()
+        if (tersimpan.isNotBlank() && tersimpan != tokenLama) return tersimpan
+        val refresh = s.getRefreshToken()
+        if (refresh.isBlank()) return null
+        return runCatching {
+            val json = JSONObject(request("${SupabaseConfig.AUTH_URL}/token?grant_type=refresh_token", "POST",
+                body = JSONObject().put("refresh_token", refresh)))
+            val access = json.getString("access_token")
+            s.saveTokens(access, json.getString("refresh_token"))
+            access
+        }.getOrNull()
     }
 
     fun register(name: String, username: String, email: String, password: String): AuthResult {
