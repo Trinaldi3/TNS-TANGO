@@ -12,12 +12,12 @@ import com.example.tns_tango.core.ui.applySystemBarInsets
 import com.example.tns_tango.core.ui.enableSipekaEdgeToEdge
 import com.example.tns_tango.databinding.ActivityMainBinding
 import com.example.tns_tango.feature.auth.LoginActivity
-import com.example.tns_tango.feature.website.WebsiteFragment
 
 /**
  * Halaman utama SIPEKA Mobile: tempat Bottom Navigation dan Fragment.
  * Setelah login pengguna langsung masuk ke tab Dashboard.
  * Sesuai ketentuan: halaman awal TIDAK memakai Toolbar dan tombol back.
+ * Bottom Navigation berisi 4 tab: Beranda, Riwayat, Pengumuman, Profil.
  * File: app/src/main/java/com/example/tns_tango/feature/main/MainActivity.kt
  *
  * Alur kode (flow code):
@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Tampilkan Fragment milik [tab] dan sembunyikan yang lain (show/hide).
-     * Fragment dibuat sekali lalu dipertahankan, jadi halaman Website tidak memuat ulang.
+     * Fragment dibuat sekali lalu dipertahankan, jadi tampilan tab tidak dimuat ulang setiap pindah menu.
      */
     private fun showTab(tab: MainTab) {
         val fm = supportFragmentManager
@@ -108,26 +108,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Pindah ke tab Pengumuman (dipanggil dari menu Pengumuman di Beranda). */
+    fun openPengumumanTab() {
+        if (::binding.isInitialized) {
+            binding.bottomNav.selectedItemId = MainTab.PENGUMUMAN.menuId
+        }
+    }
+
     /**
      * Aturan tombol back sistem:
-     * 1. Di tab Website dan halaman web bisa mundur -> mundur satu halaman web
-     * 2. Di tab selain Dashboard -> pindah ke tab Dashboard
-     * 3. Di tab Dashboard -> keluar dari aplikasi
+     * 1. Di tab selain Beranda -> pindah ke tab Beranda
+     * 2. Di tab Beranda -> keluar dari aplikasi
      */
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val website = supportFragmentManager.findFragmentByTag(MainTab.WEBSITE.tag)
-                    as? WebsiteFragment
-
-                when {
-                    currentTab == MainTab.WEBSITE && website?.goBackInPage() == true -> Unit
-                    currentTab != MainTab.DASHBOARD ->
-                        binding.bottomNav.selectedItemId = MainTab.DASHBOARD.menuId
-                    else -> {
-                        isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
-                    }
+                if (currentTab != MainTab.DASHBOARD) {
+                    binding.bottomNav.selectedItemId = MainTab.DASHBOARD.menuId
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
                 }
             }
         })
