@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tab Pengumuman (Petani dan Owner): header hijau + daftar pengumuman -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/sipeka_surface"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/pageHeader"
+        layout="@layout/include_page_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:id="@+id/tvIntro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/inter"
+                android:lineSpacingExtra="4dp"
+                android:text="@string/pengumuman_intro"
+                android:textColor="@color/sipeka_text_secondary"
+                android:textSize="14sp"
+                app:fontFamily="@font/inter" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBuat"
+                style="@style/Widget.SIPEKA.Button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:fontFamily="@font/plus_jakarta_sans_bold"
+                android:text="@string/pengumuman_btn_buat"
+                android:textStyle="bold"
+                android:visibility="gone"
+                app:fontFamily="@font/plus_jakarta_sans_bold" />
+
+            <!-- Pesan loading / kosong / error -->
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:fontFamily="@font/inter_medium"
+                android:gravity="center"
+                android:textColor="@color/sipeka_text_secondary"
+                android:textSize="14sp"
+                app:fontFamily="@font/inter_medium" />
+
+            <!-- Daftar kartu (diisi dari kode) -->
+            <LinearLayout
+                android:id="@+id/listContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

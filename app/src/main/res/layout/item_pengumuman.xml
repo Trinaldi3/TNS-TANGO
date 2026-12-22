@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Satu kartu pengumuman. Dibuat dari PengumumanFragment.render() -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    app:cardBackgroundColor="@color/sipeka_white"
+    app:cardCornerRadius="20dp"
+    app:cardElevation="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:id="@+id/tvJudul"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="0dp"
+            android:fontFamily="@font/plus_jakarta_sans_bold"
+            android:textColor="@color/sipeka_green_700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:fontFamily="@font/plus_jakarta_sans_bold" />
+
+        <TextView
+            android:id="@+id/tvMeta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="@font/inter_medium"
+            android:textColor="@color/sipeka_text_secondary"
+            android:textSize="12sp"
+            app:fontFamily="@font/inter_medium" />
+
+        <TextView
+            android:id="@+id/tvIsi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:fontFamily="@font/inter"
+            android:textColor="@color/sipeka_text_primary"
+            android:textSize="14sp"
+            android:lineSpacingExtra="4dp"
+            app:fontFamily="@font/inter" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnHapus"
+            style="@style/Widget.SIPEKA.Button.Outlined.Danger"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="@font/plus_jakarta_sans_bold"
+            android:text="@string/pengumuman_hapus"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:fontFamily="@font/plus_jakarta_sans_bold" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

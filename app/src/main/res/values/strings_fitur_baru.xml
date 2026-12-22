@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fitur 2 role (Petani dan Owner): Pengumuman dan Pengajuan Potongan Pupuk -->
+<resources>
+    <!-- ================= Pengumuman ================= -->
+    <string name="title_pengumuman">Pengumuman</string>
+    <string name="pengumuman_intro">Informasi dari pengelola untuk seluruh anggota.</string>
+    <string name="pengumuman_btn_buat">Buat Pengumuman</string>
+    <string name="pengumuman_loading">Memuat pengumuman...</string>
+    <string name="pengumuman_kosong">Belum ada pengumuman.</string>
+    <string name="pengumuman_error">Pengumuman belum bisa dimuat. Periksa koneksi internet.</string>
+    <string name="pengumuman_dialog_title">Pengumuman Baru</string>
+    <string name="pengumuman_hint_judul">Judul</string>
+    <string name="pengumuman_hint_isi">Isi pengumuman</string>
+    <string name="pengumuman_btn_kirim">Kirim</string>
+    <string name="pengumuman_err_wajib">Wajib diisi</string>
+    <string name="pengumuman_sukses">Pengumuman terkirim</string>
+    <string name="pengumuman_gagal">Pengumuman gagal dikirim</string>
+    <string name="pengumuman_hapus">Hapus</string>
+    <string name="pengumuman_hapus_title">Hapus pengumuman?</string>
+    <string name="pengumuman_hapus_msg">Pengumuman ini akan hilang untuk semua pengguna.</string>
+    <string name="pengumuman_dihapus">Pengumuman dihapus</string>
+
+    <!-- ================= Pengajuan Potongan Pupuk ================= -->
+    <string name="title_pengajuan">Pengajuan Pupuk</string>
+    <string name="pengajuan_intro_petani">Ajukan potongan pupuk dari upah panen. Pengelola akan menyetujui atau menolak.</string>
+    <string name="pengajuan_intro_owner">Daftar pengajuan potongan pupuk dari seluruh petani.</string>
+    <string name="pengajuan_btn_ajukan">Ajukan Potongan Pupuk</string>
+    <string name="pengajuan_loading">Memuat pengajuan...</string>
+    <string name="pengajuan_kosong">Belum ada pengajuan.</string>
+    <string name="pengajuan_error">Pengajuan belum bisa dimuat. Periksa koneksi internet.</string>
+    <string name="pengajuan_dialog_title">Ajukan Potongan Pupuk</string>
+    <string name="pengajuan_hint_jumlah">Jumlah potongan (Rp)</string>
+    <string name="pengajuan_hint_catatan">Catatan (opsional)</string>
+    <string name="pengajuan_btn_kirim">Kirim Pengajuan</string>
+    <string name="pengajuan_err_jumlah">Isi jumlah, angka saja, lebih dari 0</string>
+    <string name="pengajuan_sukses">Pengajuan terkirim, menunggu persetujuan</string>
+    <string name="pengajuan_gagal">Pengajuan gagal dikirim</string>
+    <string name="pengajuan_btn_setujui">Setujui</string>
+    <string name="pengajuan_btn_tolak">Tolak</string>
+    <string name="pengajuan_dialog_setuju_title">Setujui pengajuan?</string>
+    <string name="pengajuan_dialog_tolak_title">Tolak pengajuan?</string>
+    <string name="pengajuan_hint_catatan_owner">Catatan untuk petani (opsional)</string>
+    <string name="pengajuan_status_menunggu">Menunggu</string>
+    <string name="pengajuan_status_disetujui">Disetujui</string>
+    <string name="pengajuan_status_ditolak">Ditolak</string>
+    <string name="pengajuan_diperbarui">Status pengajuan diperbarui</string>
+    <string name="pengajuan_gagal_update">Status gagal diperbarui</string>
+    <string name="pengajuan_label_catatan_owner">Catatan pengelola:</string>
+    <string name="dialog_batal">Batal</string>
+</resources>
