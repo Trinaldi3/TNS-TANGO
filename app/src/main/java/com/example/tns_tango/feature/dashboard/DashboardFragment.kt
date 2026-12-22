@@ -24,6 +24,7 @@ import com.example.tns_tango.data.PanenRepositoryProvider
 import com.example.tns_tango.databinding.FragmentDashboardBinding
 import com.example.tns_tango.feature.main.MainActivity
 import com.example.tns_tango.feature.owner.OwnerToolsActivity
+import com.example.tns_tango.feature.pengajuan.PengajuanActivity
 import com.example.tns_tango.feature.panen.InputPanenActivity
 import java.text.NumberFormat
 import java.util.Locale
@@ -87,14 +88,18 @@ class DashboardFragment : Fragment() {
             listOf(
                 mapOf("icon" to "▤", "title" to "Riwayat panen"),
                 mapOf("icon" to "↻", "title" to "Status sinkronisasi"),
-                mapOf("icon" to "♧", "title" to "Panel pengelola")
+                mapOf("icon" to "♧", "title" to "Panel pengelola"),
+                mapOf("icon" to "✉", "title" to "Pengumuman"),
+                mapOf("icon" to "✎", "title" to "Pengajuan pupuk")
             )
         } else {
             listOf(
                 mapOf("icon" to "＋", "title" to "Input panen"),
                 mapOf("icon" to "▤", "title" to "Riwayat panen"),
                 mapOf("icon" to "✓", "title" to "Panduan panen"),
-                mapOf("icon" to "↻", "title" to "Status sinkronisasi")
+                mapOf("icon" to "↻", "title" to "Status sinkronisasi"),
+                mapOf("icon" to "✉", "title" to "Pengumuman"),
+                mapOf("icon" to "✎", "title" to "Pengajuan pupuk")
             )
         }
         val adapter = SimpleAdapter(
@@ -103,14 +108,16 @@ class DashboardFragment : Fragment() {
         )
         binding.gridHomeActions.adapter = adapter
         binding.gridHomeActions.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-            val action = if (isOwner) listOf("history", "sync", "owner").getOrNull(position)
-                else listOf("input", "history", "guide", "sync").getOrNull(position)
+            val action = if (isOwner) listOf("history", "sync", "owner", "announce", "request").getOrNull(position)
+                else listOf("input", "history", "guide", "sync", "announce", "request").getOrNull(position)
             when (action) {
                 "input" -> inputPanenLauncher.launch(Intent(requireContext(), InputPanenActivity::class.java))
                 "history" -> (activity as? MainActivity)?.openRiwayatTab()
                 "guide" -> showHarvestGuide()
                 "sync" -> com.example.tns_tango.core.ui.SipekaDialogs.showSyncStatusDialog(requireContext())
                 "owner" -> startActivity(Intent(requireContext(), OwnerToolsActivity::class.java))
+                "announce" -> (activity as? MainActivity)?.openPengumumanTab()
+                "request" -> startActivity(Intent(requireContext(), PengajuanActivity::class.java))
             }
         }
     }
