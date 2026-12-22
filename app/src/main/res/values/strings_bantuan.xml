@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Isi FAQ halaman Bantuan. Urutan pertanyaan dan jawaban harus sama. -->
+<resources>
+    <string-array name="faq_questions">
+        <item>Bagaimana cara mencatat hasil panen?</item>
+        <item>Bagaimana upah saya dihitung?</item>
+        <item>Apa arti status pembayaran?</item>
+        <item>Bagaimana melihat atau memindai QR bukti panen?</item>
+        <item>Bagaimana mengubah data profil atau password?</item>
+        <item>Login gagal, apa yang harus dilakukan?</item>
+    </string-array>
+    <string-array name="faq_answers">
+        <item>Buka tab Beranda, ketuk Input Panen, isi berat, jenis lahan, dan jumlah janjang mentah, ambil foto dokumentasi, lalu bubuhkan tanda tangan dan simpan. Catatan langsung muncul di tab Riwayat.</item>
+        <item>Upah kotor = berat panen x tarif per kg x koefisien jenis lahan. Dari situ dikurangi denda janjang mentah untuk mendapat upah bersih. Tarif, denda, dan koefisien diatur oleh Owner.</item>
+        <item>Belum Dibayar: belum ada pembayaran. Pending: pembayaran sedang diproses Owner. Sudah Dibayar: pembayaran selesai. Ditolak: pembayaran ditolak, hubungi Owner.</item>
+        <item>Buka tab Riwayat, pilih satu catatan, lalu ketuk tombol QR untuk menampilkan dan mengunduh QR. Owner memindai QR itu lewat tombol Scan di tab Riwayat.</item>
+        <item>Buka tab Profil. Pilih Edit Profil untuk mengubah nama, username, no. HP, dan alamat. Pilih Ubah Kata Sandi untuk mengganti password.</item>
+        <item>Pastikan memakai email yang didaftarkan, password benar, dan internet aktif. Jika masih gagal, hubungi developer lewat tombol di bawah.</item>
+    </string-array>
+</resources>

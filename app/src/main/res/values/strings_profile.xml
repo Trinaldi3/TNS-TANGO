@@ -1,10 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fitur Profil Developer. Data diambil apa adanya dari strings.xml lama (sudah diisi Tri) -->
+<!-- Fitur Profil Pengguna (tab Profil), Edit Profil, Ubah Kata Sandi, Pengaturan, Profil Developer -->
 <resources>
-    <string name="title_profile">Profil Developer</string>
+    <!-- ================= Tab Profil (profil pengguna) ================= -->
+    <string name="title_profile">Profil Saya</string>
+    <string name="title_developer">Profil Developer</string>
+    <string name="profile_role_petani">Petani Pemanen</string>
+    <string name="profile_role_owner">Owner / Pengelola</string>
+    <string name="profile_loading">Memuat profil...</string>
+    <string name="profile_load_error">Profil belum bisa dimuat. Periksa koneksi internet.</string>
+    <string name="profile_label_username">Username</string>
+    <string name="profile_label_email">Email</string>
+    <string name="profile_label_hp">No. HP</string>
+    <string name="profile_label_alamat">Alamat</string>
+    <string name="profile_empty_value">Belum diisi</string>
+    <string name="profile_section_akun">Akun</string>
+    <string name="profile_section_lainnya">Lainnya</string>
 
-    <!-- ================= Profil Developer =================
-         GANTI data bertanda (GANTI) dengan data milikmu sendiri. -->
+    <!-- Daftar menu di tab Profil -->
+    <string name="menu_edit_profil">Edit Profil</string>
+    <string name="menu_edit_profil_desc">Ubah nama, username, no. HP, dan alamat</string>
+    <string name="menu_ubah_password">Ubah Kata Sandi</string>
+    <string name="menu_ubah_password_desc">Ganti password akun kamu</string>
+    <string name="menu_pengaturan">Pengaturan</string>
+    <string name="menu_pengaturan_desc">Hemat data dan konfirmasi keluar</string>
+    <string name="menu_owner">Panel Pengelola</string>
+    <string name="menu_owner_desc">Tarif, pembayaran, dan grafik bulanan</string>
+    <string name="menu_website">Website Sawit</string>
+    <string name="menu_website_desc">Buka website di dalam aplikasi</string>
+    <string name="menu_bantuan">Bantuan &amp; FAQ</string>
+    <string name="menu_bantuan_desc">Pertanyaan yang sering diajukan</string>
+    <string name="menu_about">Tentang Aplikasi</string>
+    <string name="menu_about_desc">Info aplikasi dan fokus fitur</string>
+    <string name="menu_developer">Profil Developer</string>
+    <string name="menu_developer_desc">Tentang pembuat aplikasi</string>
+
+    <!-- ================= Edit Profil ================= -->
+    <string name="title_edit_profil">Edit Profil</string>
+    <string name="edit_hint_nama">Nama lengkap</string>
+    <string name="edit_hint_username">Username</string>
+    <string name="edit_hint_email">Email (tidak bisa diubah)</string>
+    <string name="edit_hint_hp">No. HP</string>
+    <string name="edit_hint_alamat">Alamat / lokasi kebun</string>
+    <string name="edit_helper_hp">Contoh: 081234567890</string>
+    <string name="edit_btn_simpan">Simpan Perubahan</string>
+    <string name="edit_err_wajib">Wajib diisi</string>
+    <string name="edit_err_username_spasi">Username tidak boleh mengandung spasi</string>
+    <string name="edit_err_hp">No. HP 10-14 digit, hanya angka</string>
+    <string name="edit_sukses">Profil berhasil disimpan</string>
+    <string name="edit_gagal">Profil gagal disimpan</string>
+
+    <!-- ================= Ubah Kata Sandi ================= -->
+    <string name="title_ubah_password">Ubah Kata Sandi</string>
+    <string name="pw_desc">Masukkan password lama, lalu pilih password baru minimal 6 karakter.</string>
+    <string name="pw_hint_lama">Password lama</string>
+    <string name="pw_hint_baru">Password baru</string>
+    <string name="pw_hint_ulang">Ulangi password baru</string>
+    <string name="pw_btn_simpan">Simpan Password Baru</string>
+    <string name="pw_err_wajib">Wajib diisi</string>
+    <string name="pw_err_pendek">Password minimal 6 karakter</string>
+    <string name="pw_err_sama">Password baru harus berbeda dari password lama</string>
+    <string name="pw_err_tidak_cocok">Ulangi password belum sama</string>
+    <string name="pw_sukses">Password berhasil diubah</string>
+    <string name="pw_gagal">Password gagal diubah</string>
+
+    <!-- ================= Pengaturan ================= -->
+    <string name="title_pengaturan">Pengaturan</string>
+    <string name="set_section_tampilan">Penggunaan Data</string>
+    <string name="set_data_saver">Mode hemat data</string>
+    <string name="set_data_saver_desc">Gambar di halaman Website tidak dimuat supaya kuota hemat</string>
+    <string name="set_section_keamanan">Keamanan</string>
+    <string name="set_confirm_logout">Konfirmasi sebelum keluar</string>
+    <string name="set_confirm_logout_desc">Tampilkan dialog saat menekan tombol Keluar</string>
+    <string name="set_section_info">Informasi</string>
+    <string name="set_versi">Versi aplikasi</string>
+    <string name="set_versi_value">SIPEKA Mobile 1.0</string>
+    <string name="set_akun">Peran akun</string>
+
+    <!-- ================= Bantuan & FAQ ================= -->
+    <string name="title_bantuan">Bantuan &amp; FAQ</string>
+    <string name="bantuan_intro">Ketuk pertanyaan untuk melihat jawabannya.</string>
+    <string name="bantuan_kontak_title">Masih butuh bantuan?</string>
+    <string name="bantuan_kontak_btn">Hubungi Developer</string>
+
+    <!-- ================= Website (WebViewActivity) ================= -->
+    <string name="title_web_activity">Website Sawit</string>
+
+    <!-- ================= Profil Developer ================= -->
     <string name="dev_initials">TN</string>
     <string name="dev_name">Tri Naldi Syaputra Siregar</string>
     <string name="dev_role">Mahasiswa Teknik Informatika</string>
