@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
-    <!-- Izin akses internet (dibutuhkan WebsiteFragment) -->
+    <!-- Izin akses internet (dibutuhkan WebViewActivity dan koneksi Supabase) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -78,5 +78,37 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
+
+        <!-- Pertemuan 15: halaman yang dibuka dari menu di tab Profil. Semua memakai Toolbar + tombol back -->
+        <activity
+            android:name=".feature.profile.EditProfilActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".feature.profile.UbahPasswordActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".feature.profile.PengaturanActivity"
+            android:exported="false" />
+        <activity
+            android:name=".feature.profile.BantuanActivity"
+            android:exported="false" />
+        <activity
+            android:name=".feature.profile.DeveloperActivity"
+            android:exported="false" />
+
+        <!-- Website Sawit (WebView): dulu tab Bottom Navigation, sekarang menu di Profil -->
+        <activity
+            android:name=".feature.website.WebViewActivity"
+            android:exported="false" />
+
+        <!-- Fitur 2 role: Pengajuan Potongan Pupuk (dibuka dari Beranda) dan Tentang Aplikasi (dibuka dari Profil) -->
+        <activity
+            android:name=".feature.about.AboutActivity"
+            android:exported="false" />
+        <activity
+            android:name=".feature.pengajuan.PengajuanActivity"
+            android:exported="false" />
     </application>
 </manifest>
