@@ -25,6 +25,21 @@ object SipekaSupabaseClient {
         val jumlah: String, val status: String, val metode: String, val catatan: String, val updatedAt: String
     )
 
+    /** Data profil satu pengguna dari tabel public.users (halaman Profil dan Edit Profil). */
+    data class ProfileRow(
+        val namaLengkap: String, val username: String, val email: String,
+        val role: String, val noHp: String, val alamat: String
+    )
+
+    /** Satu pengumuman dari Owner (tabel public.pengumuman). */
+    data class PengumumanRow(val id: String, val judul: String, val isi: String, val penulis: String, val createdAt: String)
+
+    /** Satu pengajuan potongan pupuk dari Petani (tabel public.pengajuan). */
+    data class PengajuanRow(
+        val id: String, val nama: String, val jumlah: Long, val catatan: String,
+        val status: String, val catatanOwner: String, val createdAt: String
+    )
+
     private fun request(path: String, method: String, token: String? = null, body: JSONObject? = null, prefer: String? = null): String {
         SupabaseConfig.validate()
         val connection = (URL(path).openConnection() as HttpURLConnection).apply {
@@ -159,6 +174,84 @@ object SipekaSupabaseClient {
         request("${SupabaseConfig.REST_URL}/pembayaran?id=eq.${enc(id)}", "DELETE", token, prefer = "return=minimal")
     }
 
+    // ---------------------------------------------------------------- Profil pengguna (Pertemuan 15)
+
+    /** Ambil profil milik pengguna yang sedang login (RLS: hanya barisnya sendiri). */
+    fun getProfile(token: String, userId: String): ProfileRow {
+        val arr = JSONArray(request("${SupabaseConfig.REST_URL}/users?select=*&id=eq.${enc(userId)}", "GET", token))
+        require(arr.length() > 0) { "Data profil tidak ditemukan" }
+        val o = arr.getJSONObject(0)
+        fun text(key: String) = if (o.isNull(key)) "" else o.optString(key)
+        return ProfileRow(text("nama_lengkap"), text("username"), text("email"), text("role").ifBlank { "PETANI" }, text("no_hp"), text("alamat"))
+    }
+
+    /** Simpan perubahan profil. Kolom role sengaja tidak dikirim (dilindungi trigger di Supabase). */
+    fun updateProfile(token: String, userId: String, nama: String, username: String, noHp: String, alamat: String) {
+        val body = JSONObject().put("nama_lengkap", nama).put("username", username)
+            .put("no_hp", noHp).put("alamat", alamat)
+        request("${SupabaseConfig.REST_URL}/users?id=eq.${enc(userId)}", "PATCH", token, body, "return=minimal")
+    }
+
+    /**
+     * Ganti password: (1) cek password lama lewat login ulang, (2) kirim password baru dengan token segar.
+     * @return sesi baru supaya SessionManager memakai token yang masih berlaku
+     */
+    fun changePassword(email: String, oldPassword: String, newPassword: String): AuthResult {
+        val json = JSONObject(request("${SupabaseConfig.AUTH_URL}/token?grant_type=password", "POST",
+            body = JSONObject().put("email", email).put("password", oldPassword)))
+        val token = json.getString("access_token")
+        request("${SupabaseConfig.AUTH_URL}/user", "PUT", token, JSONObject().put("password", newPassword))
+        return AuthResult(token, json.optString("refresh_token"), json.getJSONObject("user").getString("id"), email)
+    }
+
+    // ---------------------------------------------------------------- Pengumuman dan Pengajuan (Pertemuan 15)
+
+    /** Semua pengumuman, terbaru di atas. Dibaca Petani dan Owner. */
+    fun listPengumuman(token: String): List<PengumumanRow> {
+        val arr = JSONArray(request("${SupabaseConfig.REST_URL}/pengumuman?select=*&order=created_at.desc", "GET", token))
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            PengumumanRow(o.str("id"), o.str("judul"), o.str("isi"), o.str("penulis"), o.str("created_at"))
+        }
+    }
+
+    /** Owner membuat pengumuman (dijaga policy RLS pengumuman_insert_owner). */
+    fun createPengumuman(token: String, userId: String, judul: String, isi: String, penulis: String) {
+        val body = JSONObject().put("judul", judul).put("isi", isi).put("penulis", penulis).put("created_by", userId)
+        request("${SupabaseConfig.REST_URL}/pengumuman", "POST", token, body, "return=minimal")
+    }
+
+    /** Owner menghapus pengumuman. */
+    fun deletePengumuman(token: String, id: String) {
+        request("${SupabaseConfig.REST_URL}/pengumuman?id=eq.${enc(id)}", "DELETE", token)
+    }
+
+    /** Petani hanya menerima pengajuan miliknya, Owner menerima semua (diatur RLS di Supabase). */
+    fun listPengajuan(token: String): List<PengajuanRow> {
+        val arr = JSONArray(request("${SupabaseConfig.REST_URL}/pengajuan?select=*&order=created_at.desc", "GET", token))
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            PengajuanRow(o.str("id"), o.str("nama_pemanen"), o.optLong("jumlah"), o.str("catatan"),
+                o.str("status"), o.str("catatan_owner"), o.str("created_at"))
+        }
+    }
+
+    /** Petani mengajukan potongan pupuk. Status awal otomatis "Menunggu". */
+    fun createPengajuan(token: String, userId: String, nama: String, jumlah: Long, catatan: String) {
+        val body = JSONObject().put("user_id", userId).put("nama_pemanen", nama)
+            .put("jenis", "Potongan Pupuk").put("jumlah", jumlah).put("catatan", catatan)
+        request("${SupabaseConfig.REST_URL}/pengajuan", "POST", token, body, "return=minimal")
+    }
+
+    /** Owner menyetujui atau menolak pengajuan. */
+    fun updatePengajuanStatus(token: String, id: String, status: String, catatanOwner: String) {
+        val body = JSONObject().put("status", status).put("catatan_owner", catatanOwner)
+        request("${SupabaseConfig.REST_URL}/pengajuan?id=eq.${enc(id)}", "PATCH", token, body, "return=minimal")
+    }
+
     private fun enc(value: String) = URLEncoder.encode(value, "UTF-8")
     private fun rupiahNumber(value: String): Long = value.filter { it.isDigit() }.toLongOrNull() ?: 0L
 }
+
+/** Baca teks dari JSON; nilai null menjadi string kosong (optString biasa mengembalikan "null"). */
+private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optString(key)
